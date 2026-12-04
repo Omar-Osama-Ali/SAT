@@ -18,7 +18,7 @@ SATPilot is a frontend-only Next.js application. UI state and student progress a
 - `public/sw.js`: service-worker shell caching and offline fallback.
 - `tests/`: Vitest unit tests.
 - `tests/e2e/`: Playwright browser tests.
-- `.github/workflows/satpilot-ci.yml`: network-enabled GitHub Actions validation; no deployment stage.
+- `.github/workflows/build-android.yml`: network-enabled GitHub Actions validation; no deployment stage.
 
 ## Question bank
 
@@ -46,7 +46,7 @@ The service worker precaches a small shell and offline page, and caches same-ori
 
 ## CI pipeline
 
-The workflow runs on pushes, pull requests, and manual dispatch using `ubuntu-latest` and Node.js 22. Normal validation uses `npm ci` and a committed lockfile. A manual, opt-in bootstrap job can generate a genuine lockfile from `package.json`, validate it with `npm ci`/`npm ls`, and upload it for a human to commit. CI permissions are read-only; it does not commit, push, or publish Pages.
+The Android workflow runs on pushes to `main` and manual dispatch using `ubuntu-latest`, Node.js 22, Java 21, and Android API 36. It creates a genuine lockfile on the runner if absent, installs using `npm ci`, builds the Next.js static export, generates/synchronizes the Capacitor Android project, runs Gradle `assembleDebug`, and uploads the APK. It does not commit, push, or publish Pages.
 
 ## Milestone 8 validation status
 

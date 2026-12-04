@@ -26,7 +26,7 @@
 ## Milestone 8 CI and release limitations
 
 - The archive has no genuine `package-lock.json`. The manual GitHub Actions bootstrap job is provided to generate one on a network-enabled GitHub-hosted runner. A human must review and commit the uploaded artifact.
-- The normal CI job uses `npm ci`; until the lockfile is committed, this step will fail. This is intentional and must not be hidden.
+- The Android workflow creates a genuine package-lock.json on its hosted runner if the repository does not yet contain one, then installs with npm ci. It uploads the generated lockfile separately for manual commit; no lockfile is included in this source archive.
 - The workflow has been authored but has not been observed executing on GitHub. No CI URL or successful run is claimed.
 - Vitest source inventory is 34 cases; Playwright source inventory is 4 existing user-flow tests plus 7 viewport smoke tests. None have executed in this workspace.
 - The additional requested flows for independent RW/Math practice, answer/explanation behavior, mistake review, vocabulary review, import/export, reset, and profile persistence are not yet covered by dedicated E2E assertions.

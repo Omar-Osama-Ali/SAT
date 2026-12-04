@@ -30,3 +30,11 @@
 ### Release decision
 
 **QA candidate — Milestone 8 CI foundation prepared; definition of done not met.** See `docs/MILESTONE_8_CI_REPORT.md`, `docs/MILESTONE_8_TEST_RESULTS.md`, `docs/MILESTONE_8_BUILD_REPORT.md`, and `docs/MILESTONE_8_DEPLOYMENT_READINESS.md`.
+
+
+## Android GitHub Actions preparation
+
+- Added `.github/workflows/build-android.yml` for automatic APK builds on pushes to `main` and manual dispatch.
+- Workflow configures Node.js 22, Java 21, Android API 36/build tools, Next.js static export, Capacitor Android synchronization, Gradle debug APK generation, and artifact upload.
+- When no lockfile is present, the hosted runner generates a genuine package-lock.json and installs with npm ci; the lockfile is uploaded separately for manual commit.
+- No Android build or GitHub Actions run is claimed from this preparation environment.
