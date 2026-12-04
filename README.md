@@ -1,4 +1,4 @@
-# SATPilot — Milestone 5 QA Candidate
+# SATPilot — Milestone 8 CI-enabled QA Candidate
 
 **Tagline:** Your Path to SAT Success.
 
@@ -6,25 +6,28 @@ SATPilot is a frontend-only Digital SAT preparation application built with Next.
 
 ## Release status
 
-**QA candidate — major validation incomplete. Not production-ready.** Milestone 5 re-inspected the supplied Milestone 4 ZIP, repeated environment diagnostics, reran framework-independent checks, and completed a static-server fixture smoke test. npm registry DNS resolution still fails with `EAI_AGAIN`; the npm cache is empty. As a result, dependencies cannot be installed, no valid `package-lock.json` can be generated, and actual Vitest, Playwright, ESLint, and Next.js build execution remains blocked. See [`docs/MILESTONE_5_COMPLETION_REPORT.md`](docs/MILESTONE_5_COMPLETION_REPORT.md).
+**QA candidate — GitHub Actions workflow authored; no GitHub Actions run has been observed or verified in this workspace. A genuine `package-lock.json` is still absent.** The workflow includes a manual lockfile-bootstrap path that uses the official npm registry on a GitHub-hosted runner and uploads the generated lockfile for manual review and commit. Until that artifact is committed, the normal `npm ci` validation job is expected to fail at dependency installation. No workflow run, CI test result, build, audit score, or deployment is claimed by this archive.
 
-## Technology stack
+See `docs/MILESTONE_8_CI_REPORT.md` and `docs/MILESTONE_8_DEPLOYMENT_READINESS.md`.
 
-- Next.js 15.5.x static export
-- React 19
-- TypeScript 5.9
-- Vitest 3
-- Playwright 1.55
-- Capacitor 8 configuration
-- localStorage for local student progress
-- Service worker for best-effort offline caching
+## Technology stack and requirements
 
-The project targets Node.js 22 or later and npm 10.9.x. The declared package manager is `npm@10.9.2`. No lockfile is included because the registry was unreachable and no package metadata was cached. Do not treat `npm install` as reproducible until a lockfile is generated and committed in a network-enabled environment.
+- Node.js `>=22.0.0`; CI targets Node.js 22.
+- npm `10.9.x`; package manager declaration: `npm@10.9.2`.
+- Next.js `^15.5.0`, static export (`output: 'export'`).
+- React / React DOM `^19.0.0`.
+- TypeScript `^5.9.0`.
+- Vitest `^3.2.0`.
+- Playwright Test `^1.55.0`.
+- ESLint `^9.0.0` and `eslint-config-next ^15.5.0`.
+- Capacitor 8 configuration.
+- Browser-local persistence via localStorage.
+- Service worker for best-effort caching.
 
 ## Features retained
 
 - Marketing/entry experience and local demo profile.
-- Student dashboard and local study planner.
+- Student dashboard and study planner.
 - 500 original SATPilot questions: 250 Reading & Writing and 250 Math.
 - Practice modes, filters, answer checking, explanations, and results.
 - Four-module timed practice simulator with local recovery.
@@ -37,72 +40,74 @@ The project targets Node.js 22 or later and npm 10.9.x. The declared package man
 - PWA shell, service worker, and offline fallback.
 - Capacitor configuration and native build instructions.
 
-## Environment requirements
+## GitHub Actions CI
 
-- Node.js `>=22.0.0` (Milestone 5 environment: `v22.16.0`).
-- npm `10.9.x` (Milestone 5 environment: `10.9.2`).
-- Network access to `https://registry.npmjs.org/` for initial dependency installation.
+Workflow: `.github/workflows/satpilot-ci.yml` (`SATPilot CI`). It is configured for pushes, pull requests, and manual dispatch. It runs on `ubuntu-latest`, uses Node.js 22, has read-only repository permissions, and does not deploy or publish GitHub Pages.
 
-## Installation and development
+### First run: generate the lockfile
 
-After registry access is restored and a `package-lock.json` is generated and reviewed:
+The project archive has no genuine `package-lock.json`. On GitHub:
+
+1. Open **Actions → SATPilot CI → Run workflow**.
+2. Enable `bootstrap_lockfile`.
+3. Run the workflow. The opt-in job runs `npm install --package-lock-only` on GitHub's hosted runner using the configured official npm registry, then runs `npm ci` and `npm ls` to validate the generated dependency tree.
+4. Download the `satpilot-generated-package-lock` artifact, inspect `package-lock.json`, and commit it to the repository in a separate reviewed commit.
+5. Run the normal workflow again. Do not treat the bootstrap run as a passing application validation run.
+
+The bootstrap workflow does not write to the repository. It has no contents-write permission and does not commit or push anything.
+
+### Normal validation run
+
+Once `package-lock.json` is committed, each push, pull request, or ordinary manual dispatch runs:
+
+1. Environment setup (Node.js 22 and npm cache).
+2. Deterministic dependency installation (`npm ci`).
+3. Lockfile/manifest consistency and dependency-tree verification.
+4. Full TypeScript typecheck.
+5. ESLint.
+6. Vitest.
+7. Playwright Chromium installation and E2E/responsive tests.
+8. Next.js production static export and output checks.
+9. Lighthouse browser audit and `npm audit`.
+10. Artifact upload, including `out/`, test reports, screenshots, traces, and available logs.
+
+A failed command remains a failed workflow step. No automatic deployment is configured. Workflow artifacts are retained for 30 days (generated lockfile artifact: 14 days).
+
+## Local installation and validation
+
+After committing the genuine lockfile:
 
 ```bash
-npm install
-npm run dev
-```
-
-Open `http://localhost:3000`.
-
-For subsequent clean, lockfile-based installs, use:
-
-```bash
+node --version
+npm --version
 npm ci
-```
-
-`npm ci` is not currently possible because this candidate intentionally does not contain a fabricated lockfile.
-
-## Validation commands
-
-```bash
+npx playwright install --with-deps chromium
 npm run typecheck
 npm run lint
 npm test
 npm run test:e2e
 npm run build
+npm run preview
+npm audit
 ```
 
-The E2E config starts the development server. Playwright browser binaries and the matching npm package must be installed before running it.
+Do not use `npm install` for routine clean CI installation. It is used only by the explicit lockfile-bootstrap job before a lockfile exists.
 
-## Production build and preview
+## Source and configuration
 
-```bash
-npm run build
-npm run start
-```
+Application source is in `app/` and `lib/`; unit tests are in `tests/`; browser tests are in `tests/e2e/`; public PWA assets are in `public/`. `next.config.ts` uses Next.js static export with unoptimized images. `playwright.config.ts` uses `@playwright/test`, Chromium Desktop Chrome, and a development server at `http://127.0.0.1:3000`. No dedicated Vitest config file exists; `npm test` uses Vitest defaults.
 
-Next.js static export writes to `out/`. `npm run start` serves that directory using `scripts/serve.mjs`; it is not `next start`. The server received a fixture-only smoke test in Milestone 5. No real `out/` generated by Next.js was available, so application preview remains unverified.
+## Production build and deployment
+
+`npm run build` should produce `out/`. The CI workflow uploads this directory for manual review. `npm run preview` serves the generated output using `scripts/serve.mjs`; it is not `next start`. The workflow does not deploy to GitHub Pages or modify the public website. The `/SAT/` project-site base path, direct route refresh, and asset URL behavior remain release gates until verified against a real build and deployment preview.
 
 ## PWA and offline behavior
 
-The app registers `public/sw.js`. The service worker precaches the root shell, manifest, icons, and offline fallback, then caches same-origin resources as they are visited. This is best-effort caching, not proof that every page and asset works offline. First visit requires network access. A full browser offline journey was not possible in Milestone 5 because the application could not be built and Playwright was unavailable.
+The app registers `public/sw.js`. The worker precaches a small application shell and fallback, then attempts to cache same-origin resources as visited. This is best-effort caching, not a guarantee that every page or asset is available offline. Browser tests cover the shell/offline scenario in the existing E2E suite, but it must execute successfully in CI before offline behavior can be marked verified.
 
-## Capacitor
+## Educational content status
 
-Capacitor uses `webDir: 'out'` and app ID `com.satpilot.app`. Build the static export before syncing native platforms:
-
-```bash
-npm run build
-npx cap sync
-npx cap add android  # once, if the android project does not exist
-npx cap add ios      # once, on macOS, if the ios project does not exist
-```
-
-Android Studio/SDK is required for Android builds. Xcode on macOS is required for iOS builds. No Android/iOS project or signed artifact is included in this candidate.
-
-## Educational-content quality
-
-All 500 items passed the framework-independent structural and canonical-answer checks rerun in Milestone 5. Every item remains marked `humanReviewStatus: 'not-reviewed'`. No SAT educator review has been completed. Do not represent the items as educator-approved, College Board-endorsed, or pedagogically validated.
+The 500 question items are retained. Every item remains marked `humanReviewStatus: 'not-reviewed'`. No SAT educator review has been completed. Do not represent these items as educator-approved, College Board-endorsed, or pedagogically validated.
 
 ## Privacy and limitations
 
@@ -113,4 +118,4 @@ All 500 items passed the framework-independent structural and canonical-answer c
 - Adaptive routing is an independent practice heuristic; it does not reproduce College Board's proprietary model or score conversion.
 - Raw practice results are not official SAT scores.
 - The calculator is SATPilot's tool, not the official Bluebook calculator.
-- Browser, responsive, accessibility, offline, performance, dependency-security, and native release verification remain incomplete.
+- No verified GitHub Actions run, genuine committed lockfile, CI test results, build artifact, audit report, Lighthouse scores, or deployment is included in this source archive.

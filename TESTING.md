@@ -1,75 +1,79 @@
-# SATPilot — Milestone 5 Testing Status
+# SATPilot — Milestone 8 Testing and CI Guide
 
-**Date:** 2026-12-04  
-**Overall:** QA candidate; major validation blocked by unavailable npm registry and missing dependencies.
+**Current evidence status:** CI workflow authored locally; no GitHub Actions run or remote runner output was available while preparing this archive. The source still has no genuine `package-lock.json`; normal CI intentionally requires one and will fail at `npm ci` until it is generated on GitHub and committed.
 
-## Test environment
+## Required environment
 
-| Item | Observed value |
+| Item | Requirement |
 |---|---|
-| Node.js | `v22.16.0` |
-| npm | `10.9.2` |
-| TypeScript global | `5.8.3` |
-| Browser binary | Chromium `144.0.7559.96` present |
-| Package manager | npm, declared as `npm@10.9.2` |
-| npm registry | `https://registry.npmjs.org/` |
-| Registry DNS | Failed; `EAI_AGAIN`, `getent` returned no address |
-| npm cache | 0 entries |
-| Lockfile | Not present; unable to generate offline |
+| OS | GitHub-hosted `ubuntu-latest` or supported local workstation |
+| Node.js | 22 |
+| npm | 10.9.x (package declares `npm@10.9.2`) |
+| Registry | Official `https://registry.npmjs.org/` |
+| Install | `npm ci` after a genuine lockfile is committed |
+| Browser | Playwright Chromium with system dependencies |
 
-## Actual command results
+## GitHub Actions usage
 
-| Command/check | Result | Detail |
-|---|---|---|
-| `npm install --ignore-scripts --no-audit --no-fund --fetch-retries=0 --fetch-timeout=12000` | BLOCKED | npm log records repeated `EAI_AGAIN` fetching package manifests; command timed out. |
-| `npm install --package-lock-only --offline` | BLOCKED | `ENOTCACHED`; no cached registry response for `@capacitor/android`. |
-| `npm run typecheck` | BLOCKED | Exit 2. Framework modules/types are missing (`next`, React JSX types, Capacitor, Playwright, Vitest, Node types). This is not a valid full-project typecheck result. |
-| `npm run lint` | BLOCKED | Exit 127; `eslint` is not installed. |
-| `npm test` | BLOCKED | Exit 127; `vitest` is not installed. |
-| `npm run test:e2e` | BLOCKED | Exit 1; Playwright test runner unavailable (`unknown command 'test'`). |
-| `npm run build` | BLOCKED | Exit 127; `next` is not installed. |
-| `npm audit --no-fix` | BLOCKED | Exit 1; npm reports `ENOLOCK` because no lockfile exists. Registry access is also unavailable. |
+Workflow: `.github/workflows/satpilot-ci.yml`.
 
-## Test inventory versus execution
+- Triggers: push, pull request, manual `workflow_dispatch`.
+- Permissions: `contents: read` only.
+- Deployment: none; GitHub Pages is never published or modified.
+- Artifacts: generated lockfile (bootstrap path), test reports, Playwright screenshots/traces/videos, command logs, static `out/` export, Lighthouse JSON when the corresponding stages execute.
 
-- Existing unit suite: **34 declared test cases** across seven Vitest files. **0 executed by Vitest** because Vitest is not installed.
-- Existing browser suite: **4 declared Playwright tests**. **0 executed** because Playwright is not installed and the application cannot be started from a Next.js build.
-- Do not interpret test declarations as passing test results.
+### Bootstrap the missing lockfile
 
-## Framework-independent checks actually executed
+Run the workflow manually with `bootstrap_lockfile` enabled. The GitHub-hosted runner generates `package-lock.json` using `npm install --package-lock-only`, verifies it with `npm ci` and `npm ls`, and uploads it as `satpilot-generated-package-lock`. Download, review, and commit the file yourself. The workflow deliberately does not have permission to write or push repository contents.
 
-| Check | Result |
+### Normal CI
+
+After the lockfile is committed, run the workflow normally. It executes `npm ci`, lockfile verification, `npm run typecheck`, `npm run lint`, `npm test -- --reporter=verbose`, `npx playwright install --with-deps chromium`, `npm run test:e2e`, `npm run build`, static export checks, Lighthouse, and `npm audit`.
+
+## Current source test inventory (not execution results)
+
+| Suite | Files | Cases represented in source | Actual Milestone 8 execution in this workspace |
+|---|---:|---:|---|
+| Vitest | 7 | 34 | 0 — not executed |
+| Playwright | 2 | 11 (4 existing + 7 responsive viewport checks) | 0 — not executed |
+
+The seven new viewport cases check initial page render, horizontal overflow, uncaught page errors, and capture a full-page screenshot at each requested viewport. They do not constitute a complete visual audit of every component.
+
+## Requested user journeys: current coverage status
+
+| Journey | Existing automated browser coverage in source |
 |---|---|
-| Strict TypeScript compilation of framework-independent libraries | PASS |
-| Question bank counts | PASS — 500 total; 250 Reading & Writing; 250 Math |
-| Unique question IDs/prompts | PASS — 500/500 unique |
-| Canonical answer validation | PASS — 500 accepted; 0 failures |
-| Multiple-choice shape/key validity | PASS — 0 invalid items |
-| Explanation presence/length | PASS — 0 missing/short explanations in the direct check |
-| Human-review status | PASS — all 500 remain `not-reviewed` |
-| Adaptive selection | PASS — 27 RW and 22 Math module-one sizes; adaptive module sizes; no module repeat; deterministic seed; threshold boundaries |
-| Calculator | PASS — 8 valid and 4 invalid expression checks |
-| Exam configuration/timer | PASS — 98 questions; 8,040 test seconds; deadline restoration/expiry checks |
-| `node --check` for static server and service worker | PASS |
-| Static server fixture smoke test | PASS — GET 200, HEAD 200, missing route 404, POST 405, traversal attempt 403 |
+| Application loads | Yes — entry and responsive smoke tests |
+| Registration / local profile creation | Partial — existing entry flow, persistence not separately asserted |
+| Profile persistence after reload | Not separately asserted |
+| Dashboard navigation | Partial — existing tests navigate to Practice tests |
+| Reading & Writing practice | Not covered by dedicated E2E test |
+| Math practice | Not covered by dedicated E2E test |
+| Question answering | Not covered by dedicated E2E test |
+| Explanation display | Not covered by dedicated E2E test |
+| Adaptive simulator | Partial — existing test starts a full practice test and checks module 1 |
+| Interrupted examination recovery | Yes — existing refresh/resume test |
+| Mistake review | Not covered by dedicated E2E test |
+| Vocabulary review | Not covered by dedicated E2E test |
+| Data export | Not covered by dedicated E2E test |
+| Data import | Not covered by dedicated E2E test |
+| Local data reset | Not covered by dedicated E2E test |
+| Calculator | Yes — existing calculator expression test |
+| Offline shell reload | Yes — existing offline-shell test; execution still pending |
 
-These direct checks are supplemental runtime checks, not a replacement for Vitest or full app tests.
+Do not mark any source-listed test as passed until the named framework executes it in a real CI/browser run. The workflow preserves the real command exit codes.
 
-## Browser, responsive, offline, and accessibility testing
+## Responsive matrix
 
-- Chromium binary is present, but no Playwright npm package/driver is available. No SATPilot page was loaded in a real browser.
-- Required viewport matrix (320, 375, 390, 430, 768, 1366, 1920 px): **BLOCKED; 0 viewports tested**.
-- Required application journeys: **BLOCKED; 0 completed**.
-- Service-worker install/cache/offline journey: **BLOCKED; not tested in browser**.
-- Keyboard-only, screen-reader, contrast, zoom, and assistive-technology checks: **BLOCKED; not performed**.
-- Lighthouse/performance audit: **BLOCKED; no build or running app**.
+The Playwright responsive smoke suite is configured for 320×568, 375×667, 390×844, 430×932, 768×1024, 1366×768, and 1920×1080. For each viewport it checks document/body horizontal overflow and uncaught page errors, then saves a screenshot. These tests have not yet executed. Typography, touch-target dimensions, modal positioning, tables, mathematical notation, calculator controls, navigation ergonomics, and footer layout still require screenshot/manual review.
 
-## Security and native checks
+## Build, security, performance, PWA
 
-- npm audit: blocked by missing lockfile and unavailable registry; vulnerability counts are unknown, not zero.
-- Import parser size/JSON/schema checks were part of the framework-independent source checks in Milestone 4; no browser file-input journey ran in Milestone 5.
-- Android SDK tools (`adb`, `sdkmanager`) and `xcodebuild` were not found. No `android/` or `ios/` project directory exists. No APK, AAB, or iOS archive was generated.
+- Build: `npm run build`; CI verifies `out/index.html`, `out/404.html`, `out/manifest.webmanifest`, and `out/sw.js` and uploads `out/`.
+- Security: `npm audit` runs only after a lockfile-based clean install. No audit result is available yet.
+- Performance: CI runs pinned Lighthouse CLI `12.8.2` against the local static preview and uploads JSON output. No score is available until a real run.
+- PWA: existing Playwright test checks cached-shell reload after first online visit; cache update lifecycle and offline practice/recovery remain additional manual/automated coverage gaps.
 
 ## Release gate
 
-**Not production-ready.** Restore registry connectivity, generate and commit the lockfile, perform a clean install, then execute the full validation sequence and browser/native checks. A qualified SAT educator must review the educational content separately.
+Milestone 8 remains a **QA candidate** until a real GitHub Actions run has completed the lockfile bootstrap, the generated lockfile is reviewed and committed, normal `npm ci` passes, TypeScript/ESLint/Vitest/Playwright/build/security/performance stages produce actual results, browser evidence is reviewed, and `/SAT/` deployment-path behavior is verified. CI does not deploy.

@@ -1,51 +1,53 @@
 # SATPilot Architecture
 
-## Runtime model
+## Application model
 
-SATPilot is a frontend-only Next.js App Router application configured for static export (`output: 'export'`). The current UI is primarily a client-side application in `app/page.tsx`; the root layout imports global styles and a client-side service-worker registration component. There is no backend, server-side student database, external authentication, cloud sync, or external AI provider.
+SATPilot is a frontend-only Next.js application. UI state and student progress are managed in the browser; no backend, database, cloud authentication, cloud student-data storage, external AI API, or paid API is used.
 
-## Main source structure
+## Main source areas
 
-- `app/page.tsx` — application shell, local demo profile, dashboard, practice, simulator, vocabulary, mistakes, analytics, planner, settings, and local data workflows.
-- `app/layout.tsx` — root document metadata/layout.
-- `app/ServiceWorkerRegistration.tsx` — browser-only service-worker registration in an effect.
-- `app/globals.css` — visual system, responsive layout, focus styles, reduced-motion and accessibility preference classes.
-- `lib/questionBank.ts` — 500 original question records, metadata, answer key, explanations, quality state, and separate human-review state.
-- `lib/answerValidation.ts` — normalized text and numeric/fraction response validation.
-- `lib/adaptive.ts` — deterministic seeded question selection, exposure weighting, skill/domain balancing, and threshold routing.
-- `lib/examConfig.ts` — central module counts, durations, break duration, and derived totals.
-- `lib/examTimer.ts` — deadline-based timer helpers.
-- `lib/safeCalculator.ts` — safe expression parser; does not use `eval` or `new Function`.
-- `lib/spacedRepetition.ts` — local vocabulary review interval calculations.
-- `lib/storage.ts` — guarded versioned localStorage, best-effort corrupt-record preservation, JSON export/import parsing and size cap.
-- `public/sw.js` — shell precache, same-origin runtime caching, cache version cleanup, and offline navigation fallback.
-- `scripts/serve.mjs` — dependency-free static server for generated `out/` output.
-- `tests/` — Vitest unit tests and Playwright E2E tests.
+- `app/`: application shell, screens, and styling.
+- `lib/questionBank.ts`: 500 original SATPilot practice items and their metadata.
+- `lib/adaptive.ts`: deterministic SATPilot practice routing and question selection.
+- `lib/answerValidation.ts`: answer normalization and checking.
+- `lib/examConfig.ts`: exam section/module configuration.
+- `lib/examTimer.ts`: deadline-based timer restoration.
+- `lib/safeCalculator.ts`: expression parser/calculator.
+- `lib/spacedRepetition.ts`: vocabulary scheduling.
+- `lib/storage.ts`: guarded, versioned local persistence and progress import/export.
+- `public/sw.js`: service-worker shell caching and offline fallback.
+- `tests/`: Vitest unit tests.
+- `tests/e2e/`: Playwright browser tests.
+- `.github/workflows/satpilot-ci.yml`: network-enabled GitHub Actions validation; no deployment stage.
 
 ## Question bank
 
-The static TypeScript question bank contains 500 records split evenly between Reading & Writing and Math. `qualityStatus: 'automated-checks-passed'` indicates structural/keyed-answer checks only. `humanReviewStatus` is a separate field and all 500 records remain `not-reviewed`. The content is original SATPilot practice material and is not College Board content or officially endorsed.
+The bank contains 500 original SATPilot questions: 250 Reading & Writing and 250 Math. The review marker for every item is `humanReviewStatus: 'not-reviewed'`. Automated structure and answer checks do not equal educator review or College Board endorsement.
 
-## Adaptive practice
+## Adaptive selection
 
-`evaluateModuleOne` computes raw practice accuracy and routes at 72% or higher to `challenge`, at 42% or lower to `support`, and otherwise to `balanced`. Selection excludes IDs already used in module one, filters for automated-check status, and uses a stable seeded hash for deterministic tie-breaking. Exposure, difficulty, domain, skill, and prior skill performance contribute to selection. This is an independent product heuristic, not the College Board adaptive model or scoring algorithm.
+The SATPilot Practice Adaptive Model is an independent heuristic for this practice application. It is not College Board's proprietary adaptive routing, official scoring, or score conversion.
 
-## Examination configuration and state
+## Exam configuration
 
-`lib/examConfig.ts` is the source of truth for four modules: 27 RW questions in 32 minutes, 27 RW questions in 32 minutes, 22 Math questions in 35 minutes, and 22 Math questions in 35 minutes, with a 10-minute break. Timers use persisted deadlines so remaining time can be reconstructed after refresh. Active exam answers, flags, elimination state, module state, and history are included in local application data.
+The configured practice simulator uses four modules: Reading & Writing 27 questions / 32 minutes in each of two modules, Math 22 questions / 35 minutes in each of two modules, with a 10-minute break. Total: 98 questions, 134 minutes of test time, 10-minute break.
 
-## Storage and privacy
+## Storage and data management
 
-Student data is persisted in browser localStorage through a versioned record. Access is guarded against unavailable storage; corrupted or schema-invalid data is best-effort preserved under recovery keys. JSON imports are size-limited and validated before use. Browser localStorage is not encrypted, is not a secure credential store, and can be cleared or evicted. Exported JSON contains student progress and should be handled as private data.
+Progress is stored in browser localStorage. Data is not encrypted, cloud-backed, or synchronized across devices. The demo profile is not secure authentication. JSON export/import is local and subject to browser storage and file handling limits.
 
-## PWA architecture
+## PWA
 
-A client component registers `public/sw.js`. The worker precaches the root document, manifest, icons, and offline fallback, then caches same-origin GET resources as visited. Old SATPilot cache versions are removed on activation. Offline availability is best-effort; every route and resource has not been verified offline in a real browser.
+The service worker precaches a small shell and offline page, and caches same-origin resources as visited. This is best-effort caching; first visit requires connectivity and not all screens/assets are guaranteed offline. Browser lifecycle/offline tests are defined but remain unverified until executed in CI.
 
-## Native wrapper
+## Build and deployment
 
-`capacitor.config.ts` declares app ID `com.satpilot.app`, app name `SATPilot`, and web output directory `out`. Android and iOS projects are not present in the source ZIP. Native build readiness is separate from web static-export readiness.
+`next.config.ts` uses `output: 'export'` and unoptimized images. `npm run build` generates `out/`; `npm run preview` serves this folder through `scripts/serve.mjs`. GitHub Actions uploads the output for review but does not deploy it. The `/SAT/` GitHub Pages project path must be tested separately; the current Next.js configuration does not set a `basePath`.
 
-## Milestone 5 validation status
+## CI pipeline
 
-The Milestone 4 ZIP was extracted and inspected. npm registry DNS resolution still fails, and no dependencies or lockfile are available. Framework-independent library compilation and direct logic checks passed; Next.js, Vitest, Playwright, ESLint, browser, offline, accessibility, performance, dependency audit, and native build checks remain blocked. Refer to `MILESTONE_5_COMPLETION_REPORT.md`.
+The workflow runs on pushes, pull requests, and manual dispatch using `ubuntu-latest` and Node.js 22. Normal validation uses `npm ci` and a committed lockfile. A manual, opt-in bootstrap job can generate a genuine lockfile from `package.json`, validate it with `npm ci`/`npm ls`, and upload it for a human to commit. CI permissions are read-only; it does not commit, push, or publish Pages.
+
+## Milestone 8 validation status
+
+The workflow and additional responsive smoke tests are included in the source. No remote workflow run was available at archive creation time. No lockfile, executed Vitest/Playwright results, production export, Lighthouse score, npm audit result, or deployment verification is claimed. See `docs/MILESTONE_8_CI_REPORT.md` and `docs/MILESTONE_8_TEST_RESULTS.md`.

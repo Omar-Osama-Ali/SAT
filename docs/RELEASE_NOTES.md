@@ -1,44 +1,32 @@
-# SATPilot Release Notes — Milestone 5
+# SATPilot Release Notes
 
-## Release designation
+## Milestone 8 — GitHub Actions CI foundation (2026-12-04)
 
-**Milestone 5 QA candidate — not production-ready.** This is a release-engineering verification pass, not a feature release. The supplied Milestone 4 source was extracted and retained; the application was not rebuilt or redesigned.
+### Changes
 
-## Milestone 5 work
+- Added `.github/workflows/satpilot-ci.yml` for push, pull request, and manual execution on GitHub-hosted Ubuntu with Node.js 22.
+- Added an opt-in lockfile bootstrap job that generates `package-lock.json` from the real `package.json` on a network-enabled runner, verifies it with `npm ci` and `npm ls`, and uploads it for manual review/commit. No repository write permissions are granted.
+- Added the normal deterministic CI pipeline using `npm ci`, lockfile verification, full typecheck, ESLint, Vitest, Playwright Chromium, Next.js static export, Lighthouse, npm audit, and artifact upload.
+- Added seven Playwright responsive viewport smoke cases at the requested dimensions; configured HTML report, screenshots, video, and trace retention for failures.
+- Updated project documentation to distinguish workflow configuration from an actual workflow run.
 
-- Re-inspected the exact Milestone 4 QA candidate ZIP and extracted the existing application to a clean work directory.
-- Rechecked Node.js/npm versions, npm registry, DNS, proxy configuration, npm cache, package-manager metadata, dependency declarations, and prior ZIPs for a recoverable lockfile.
-- Confirmed npm registry resolution still fails with `EAI_AGAIN`; no proxy is configured; npm cache has zero entries; no previous milestone ZIP contains a lockfile.
-- Attempted offline lockfile generation; npm returned `ENOTCACHED`.
-- Attempted dependency installation with bounded retries/timeouts; npm log showed package manifest fetches failing with `EAI_AGAIN`.
-- Re-ran strict standalone TypeScript compilation for framework-independent libraries.
-- Re-ran direct question bank, adaptive engine, calculator, exam configuration, and timer checks.
-- Re-ran actual project commands to capture current TypeScript, ESLint, Vitest, Playwright, build, and audit blockers.
-- Smoke-tested the static preview server using an explicitly temporary fixture: GET 200, HEAD 200, missing route 404, POST 405, and traversal guard 403. This is not a Next.js production preview.
-- Updated README, testing instructions/results, architecture, limitations, and this release record.
+### Validation performed while preparing this archive
 
-## Defects fixed
+- Inspected the Milestone 7 source, package manifest, Next.js/TypeScript/ESLint/Playwright/Capacitor configuration, test inventory, service worker, and existing Milestone 7 reports.
+- Confirmed `package-lock.json` is absent.
+- Authored the workflow and browser-test source locally. No GitHub Actions run was triggered or observed in this workspace.
+- No npm dependency install, lockfile generation, Vitest run, Playwright run, production build, npm audit, Lighthouse run, or deployment was performed locally.
 
-No application defect was safely changed in this milestone because the required framework dependencies and runtime were unavailable. The static server fixture checks passed. Existing source-level fixes from Milestone 4 remain intact.
+### Not completed
 
-## Dependencies
+- Genuine `package-lock.json` generation/commit.
+- Real GitHub-hosted CI execution and actual workflow URL.
+- Actual Vitest and Playwright results.
+- Production static export artifact and `/SAT/` path verification.
+- Browser review of all requested journeys and all responsive component details.
+- Actual npm audit and Lighthouse results.
+- Deployment (intentionally not part of CI).
 
-No dependency versions were changed. No package was removed. No lockfile could be generated. A reproducible clean install remains a release blocker.
+### Release decision
 
-## Tests and build results
-
-- Standalone core TypeScript compilation: PASS.
-- Direct question bank: PASS — 500 canonical answers, 500 unique IDs/prompts, 0 invalid MC records, all human-review states not-reviewed.
-- Adaptive engine: PASS — route thresholds, deterministic selection, module counts, no repeated questions.
-- Calculator: PASS — 8 valid and 4 invalid expression checks.
-- Exam configuration/timer: PASS.
-- Static server fixture: PASS.
-- Vitest: BLOCKED — 34 declared tests, 0 executed.
-- Playwright: BLOCKED — 4 declared tests, 0 executed.
-- Full TypeScript, ESLint, Next.js build, production preview: BLOCKED.
-- npm audit: BLOCKED — no lockfile and registry DNS failure.
-- Responsive, offline, accessibility, Lighthouse, and native testing: NOT PERFORMED.
-
-## Remaining limitations
-
-See `KNOWN_LIMITATIONS.md` and `MILESTONE_5_COMPLETION_REPORT.md`. The candidate must not be released as production-ready until dependency installation, full project checks, browser/offline/accessibility testing, and educational review are complete.
+**QA candidate — Milestone 8 CI foundation prepared; definition of done not met.** See `docs/MILESTONE_8_CI_REPORT.md`, `docs/MILESTONE_8_TEST_RESULTS.md`, `docs/MILESTONE_8_BUILD_REPORT.md`, and `docs/MILESTONE_8_DEPLOYMENT_READINESS.md`.
